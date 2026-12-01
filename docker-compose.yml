@@ -1,0 +1,134 @@
+# =====================================================================
+#  Projet DevOps 4SSA4 - Meriem
+#  Application "Gestion des projets" : Angular + Spring Boot + MySQL
+#  + supervision Prometheus / Grafana
+#
+#  Lancement :   docker compose -p gestionprojets up -d
+#  Arrêt     :   docker compose -p gestionprojets down
+#  (les variables DOCKERHUB_USER et IMAGE_TAG viennent du fichier .env ou de Jenkins)
+#
+#  Contraintes de l'atelier 4 respectées :
+#   - le backend démarre APRÈS la base de données   (depends_on + healthcheck)
+#   - le frontend démarre APRÈS le backend          (depends_on + healthcheck)
+#   - la base de données a un volume persistant     (mysql_data)
+#   - les services communiquent via un réseau dédié (devops-net)
+# =====================================================================
+
+services:
+
+  # ------------------------- Base de données -------------------------
+  mysql-db:
+    image: mysql:8.0
+    container_name: mysql-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${DB_NAME:-gestion_projets_db}
+      MYSQL_USER: ${DB_USER:-devops}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-devops123}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - devops-net
+
+  # ------------------------- Backend Spring Boot ---------------------
+  backend:
+    image: ${DOCKERHUB_USER:-meriem}/meriem-4ssa4-gestionprojets:${IMAGE_TAG:-latest}
+    build:
+      context: ./backend
+    container_name: backend
+    restart: unless-stopped
+    environment:
+      DB_HOST: mysql-db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-gestion_projets_db}
+      DB_USER: ${DB_USER:-devops}
+      DB_PASSWORD: ${DB_PASSWORD:-devops123}
+    ports:
+      - "8089:8080"          # 8080 de la VM est déjà pris par Jenkins
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+    networks:
+      - devops-net
+
+  # ------------------------- Frontend Angular ------------------------
+  frontend:
+    image: ${DOCKERHUB_USER:-meriem}/meriem-4ssa4-gestionprojets-frontend:${IMAGE_TAG:-latest}
+    build:
+      context: ./frontend
+    container_name: frontend
+    restart: unless-stopped
+    ports:
+      - "4200:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - devops-net
+
+  # ------------------------- Adminer (interface web MySQL) -----------
+  adminer:
+    image: adminer
+    container_name: adminer
+    restart: unless-stopped
+    ports:
+      - "8082:8080"
+    depends_on:
+      - mysql-db
+    networks:
+      - devops-net
+
+  # ------------------------- Supervision -----------------------------
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=7d"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # pour lire les métriques de Jenkins (installé sur la VM)
+    networks:
+      - devops-net
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin123}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - devops-net
+
+volumes:
+  mysql_data:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  devops-net:
+    driver: bridge

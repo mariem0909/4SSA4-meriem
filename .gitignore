@@ -1,0 +1,21 @@
+# Secrets locaux
+.env
+
+# Build backend
+backend/target/
+backend/*.log
+
+# Build frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+
+# Vagrant
+vagrant/.vagrant/
+.vagrant/
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db

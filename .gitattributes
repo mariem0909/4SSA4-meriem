@@ -1,0 +1,7 @@
+# Scripts Linux : toujours en fins de ligne LF (sinon erreur "bad interpreter" sous Windows)
+*.sh        text eol=lf
+Jenkinsfile text eol=lf
+Vagrantfile text eol=lf
+*.yml       text eol=lf
+*.conf      text eol=lf
+mvnw        text eol=lf
