@@ -1,0 +1,27 @@
+# Prometheus : collecte des métriques toutes les 15 secondes
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+
+  # Prometheus se surveille lui-même
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Application Spring Boot (Actuator + Micrometer)
+  - job_name: "spring-backend"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["backend:8080"]
+        labels:
+          application: "gestion-projets"
+
+  # Jenkins (installé sur la VM, pas dans Docker)
+  # Nécessite le plugin Jenkins "Prometheus metrics" -> http://localhost:8080/prometheus
+  # Si le plugin n'est pas installé, la cible apparaît simplement "DOWN" (sans impact).
+  - job_name: "jenkins"
+    metrics_path: "/prometheus"
+    static_configs:
+      - targets: ["host.docker.internal:8080"]

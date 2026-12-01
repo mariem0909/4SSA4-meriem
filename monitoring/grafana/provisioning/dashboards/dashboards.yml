@@ -1,0 +1,13 @@
+# Grafana : charge automatiquement les tableaux de bord JSON du dossier /var/lib/grafana/dashboards
+apiVersion: 1
+
+providers:
+  - name: "DevOps 4SSA4"
+    orgId: 1
+    folder: "Projet DevOps"
+    type: file
+    disableDeletion: false
+    allowUiUpdates: true
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards

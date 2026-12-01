@@ -1,0 +1,41 @@
+# -*- mode: ruby -*-
+# =====================================================================
+#  VM DevOps - Ubuntu 22.04 LTS (Atelier 1)
+#  Accès depuis le PC : http://localhost:<port>  (Jenkins : http://localhost:8080)
+#
+#  Commandes :
+#    vagrant up        -> crée et démarre la VM (+ installe les outils au 1er démarrage)
+#    vagrant ssh       -> se connecter à la VM
+#    vagrant halt      -> arrêter la VM
+#    vagrant provision -> relancer le script d'installation
+# =====================================================================
+
+Vagrant.configure("2") do |config|
+  config.vm.box      = "bento/ubuntu-22.04"      # Ubuntu 22.04 LTS (même box que le cours)
+  config.vm.box_download_options = {"ssl-no-revoke" => true}   # évite l'erreur SSL de curl sous Windows
+  config.vm.hostname = "devops-4ssa4"
+
+  # Réseau privé désactivé : sous Windows, VirtualBox échoue souvent à créer la carte
+  # host-only ("Failed to create the host-only adapter"). On passe par les ports redirigés.
+  # config.vm.network "private_network", ip: "192.168.33.10"
+
+  # Ports redirigés : chaque service est joignable depuis le PC via http://localhost:<port>
+  { 8080 => "Jenkins", 9000 => "SonarQube", 4200 => "Frontend", 8089 => "Backend",
+    8082 => "Adminer", 9090 => "Prometheus", 3000 => "Grafana" }.each do |port, _nom|
+    config.vm.network "forwarded_port", guest: port, host: port, auto_correct: true
+  end
+
+  # Le dossier du projet (parent de ce dossier vagrant/) est visible dans la VM : ~/projet
+  config.vm.synced_folder "..", "/home/vagrant/projet"
+
+  config.vm.provider "virtualbox" do |vb|
+    vb.name   = "devops-4SSA4-meriem"
+    # Jenkins + SonarQube + MySQL + Spring + Prometheus + Grafana : 8 Go conseillés
+    # (si votre PC n'a que 8 Go de RAM, mettez 4096 et lancez SonarQube seulement quand nécessaire)
+    vb.memory = 8192
+    vb.cpus   = 4
+  end
+
+  # Installation automatique : Java, Maven, Git, Docker, Jenkins, SonarQube
+  config.vm.provision "shell", path: "install_devops_tools.sh"
+end

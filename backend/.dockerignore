@@ -1,0 +1,3 @@
+# On n'envoie au démon Docker que le JAR compilé
+*
+!target/backend.jar
