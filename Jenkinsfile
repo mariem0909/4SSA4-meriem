@@ -103,12 +103,12 @@ pipeline {
                                                   usernameVariable: 'DH_USER',
                                                   passwordVariable: 'DH_TOKEN')]) {
                     sh '''
-                        docker build -t "$DH_USER/$IMAGE_NAME:$IMAGE_TAG" -t "$DH_USER/$IMAGE_NAME:latest" backend
+                        docker build --network=host -t "$DH_USER/$IMAGE_NAME:$IMAGE_TAG" -t "$DH_USER/$IMAGE_NAME:latest" backend
                     '''
                     script {
                         if (params.FRONTEND) {
                             sh '''
-                                docker build -t "$DH_USER/$IMAGE_NAME-frontend:$IMAGE_TAG" -t "$DH_USER/$IMAGE_NAME-frontend:latest" frontend
+                                docker build --network=host -t "$DH_USER/$IMAGE_NAME-frontend:$IMAGE_TAG" -t "$DH_USER/$IMAGE_NAME-frontend:latest" frontend
                             '''
                         }
                     }
